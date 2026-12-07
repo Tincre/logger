@@ -104,6 +104,10 @@ Returns `text` with every email address masked.
 | `NODE_ENV`  | `production` turns `debug` off by default.                   |
 | `LOG_LEVEL` | The lowest level printed: `debug`, `log`, `warn` or `error`. |
 
+`LOG_LEVEL` is read where the code runs, so it only reaches a server. In a
+browser, the bundler fills in `NODE_ENV` but not `LOG_LEVEL`. To change the
+level there, make your own logger with `new Logger({ logLevel })`.
+
 ## Upgrading from 0.0.x
 
 Versions up to 0.0.6 printed nothing when `NODE_ENV` was `production`.
@@ -111,6 +115,11 @@ From 0.1.0, `log`, `warn` and `error` print there. Before you upgrade,
 read what your calls print: anything that was hidden in production will
 now be in your logs. To keep production as quiet as before, set
 `LOG_LEVEL=error`; there is no setting that prints nothing.
+
+`LOG_LEVEL` doesn't reach a browser. Code that runs there now prints
+`log`, `warn` and `error` to each visitor's console, whatever `LOG_LEVEL`
+is on the server. To quiet it, use `new Logger({ logLevel: 'error' })` in
+place of `logger`.
 
 ---
 
