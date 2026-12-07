@@ -33,8 +33,14 @@ import {
 
 // The first character and the domain are kept, so one person's lines can
 // still be told apart. `%40` is `@` in a URL.
+//
+// - Letters and digits are any alphabet's, so `josé@example.com` is masked.
+// - The name before the `@` is at most 64 characters, as an address's is.
+//   With no limit, a long run of letters with no `@` after it is read again
+//   from each of its characters: 100,000 of them took 11 seconds.
+// - `@2x.png` ends an image's file name. It isn't a domain.
 const EMAIL =
-  /([A-Za-z0-9])[A-Za-z0-9._%+-]*(@|%40)((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
+  /([\p{L}\p{N}])[\p{L}\p{N}._%+'-]{0,63}(@|%40)(?!\dx\.(?:png|jpe?g|gif|webp|avif|svg)\b)((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})/gu;
 
 /** `text` with every email address in it masked: `j***@example.com`. */
 export function maskEmails(text: string): string {
@@ -64,9 +70,12 @@ function printable(value: unknown, parents: unknown[] = []): unknown {
   if (parents.includes(value)) return '[Circular]';
   const inside = [...parents, value];
   if (Array.isArray(value)) return value.map(item => printable(item, inside));
-  // A Date, or anything else that says how it's printed.
-  if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
-    return value;
+  // A Date, or anything else that says how it's printed. What it gives is
+  // checked like any other value: it can hold an error, a loop or a bigint.
+  const { toJSON } = value as { toJSON?: unknown };
+  if (typeof toJSON === 'function') {
+    const json: unknown = toJSON.call(value);
+    if (json !== value) return printable(json, inside);
   }
   const copy: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
