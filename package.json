@@ -1,17 +1,18 @@
 {
   "name": "@tincre/logger",
-  "version": "0.0.6",
+  "version": "0.1.0",
   "description": "A basic logging utility for TypeScript and JavaScript projects.",
   "main": "./lib/index.js",
   "files": [
     "lib/**/*"
   ],
   "scripts": {
-    "build": "tsc --project tsconfig.build.json",
+    "build": "npm run clean && tsc --project tsconfig.build.json",
     "clean": "rm -rf ./lib/",
     "cm": "cz",
     "lint": "eslint ./src/ --fix",
     "prepare": "husky install",
+    "prepublishOnly": "npm run build",
     "semantic-release": "semantic-release",
     "test:watch": "jest --watch",
     "test": "jest --coverage",
