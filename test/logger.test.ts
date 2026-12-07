@@ -1,13 +1,21 @@
-import { Logger, logger, maskEmails } from '../src/logger';
+import { Logger, logger as exportedLogger, maskEmails } from '../src/logger';
 import { LoggerConfig } from '../src/config';
 
 describe('Logger', () => {
+  const env = process.env;
+  // Made for each test, with no LOG_LEVEL set. The exported `logger` took
+  // its level when this file was loaded, from whatever the shell had set.
+  let logger: Logger;
   let consoleLogSpy: jest.SpyInstance;
   let consoleErrorSpy: jest.SpyInstance;
   let consoleWarnSpy: jest.SpyInstance;
   let consoleDebugSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    process.env = { ...env };
+    delete process.env.LOG_LEVEL;
+    process.env.NODE_ENV = 'test';
+    logger = new Logger();
     consoleLogSpy = jest.spyOn(console, 'log').mockImplementation();
     consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
     consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
@@ -15,7 +23,12 @@ describe('Logger', () => {
   });
 
   afterEach(() => {
+    process.env = env;
     jest.restoreAllMocks();
+  });
+
+  it('exports a logger ready to use', () => {
+    expect(exportedLogger).toBeInstanceOf(Logger);
   });
 
   /** The one line `spy` was given. */
@@ -127,6 +140,25 @@ describe('Logger', () => {
         '@tincre/logger and typescript@4.2.4'
       );
     });
+
+    it('masks an email with an accent or an apostrophe in it', () => {
+      expect(maskEmails('josé@example.com')).toBe('j***@example.com');
+      expect(maskEmails("mary.o'brien@example.com")).toBe('m***@example.com');
+      expect(maskEmails('jane@bücher.de')).toBe('j***@bücher.de');
+    });
+
+    it("leaves an image's file name", () => {
+      expect(maskEmails('https://cdn.example.com/banner@2x.png')).toBe(
+        'https://cdn.example.com/banner@2x.png'
+      );
+      expect(maskEmails('jane@2x.com')).toBe('j***@2x.com');
+    });
+
+    it('reads a long run of letters once, not once for each letter', () => {
+      const started = Date.now();
+      expect(maskEmails('a'.repeat(200000))).toHaveLength(200000);
+      expect(Date.now() - started).toBeLessThan(2000);
+    });
   });
 
   describe('errors', () => {
@@ -159,6 +191,18 @@ describe('Logger', () => {
         expect(line).not.toContain('sk_live_secret');
         expect(line).not.toContain('headers');
       }
+    });
+
+    it("prints an error the same way inside another object's toJSON", () => {
+      const config = { headers: { Authorization: 'Bearer sk_live_secret' } };
+      const error = Object.assign(new Error('timeout of 2000ms exceeded'), {
+        toJSON: (): unknown => ({ message: 'timeout', config }),
+      });
+      logger.error('Job failed', { toJSON: (): unknown => ({ id: 7, error }) });
+      const line = printed(consoleErrorSpy);
+      expect(line).toContain('"id":7');
+      expect(line).toContain('timeout of 2000ms exceeded');
+      expect(line).not.toContain('sk_live_secret');
     });
 
     it('prints an error given as the message', () => {
@@ -195,6 +239,18 @@ describe('Logger', () => {
         '{"big":"10","when":"2026-12-06T00:00:00.000Z"}'
       );
       expect(printed(consoleWarnSpy)).toMatch(/: undefined$/);
+    });
+
+    it('prints a bigint and a loop that a toJSON gives', () => {
+      const row = {
+        toJSON(): unknown {
+          return { id: BigInt(10), row };
+        },
+      };
+      logger.log('Row', row);
+      expect(printed(consoleLogSpy)).toContain(
+        '{"id":"10","row":"[Circular]"}'
+      );
     });
 
     it('says so when data cannot be printed at all', () => {

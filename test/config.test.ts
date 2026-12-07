@@ -36,6 +36,22 @@ describe('createLoggerConfig', () => {
     expect(createLoggerConfig().logLevel).toBe('error');
   });
 
+  it('takes a LOG_LEVEL in capitals or with spaces around it', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.LOG_LEVEL = 'ERROR';
+    expect(createLoggerConfig().logLevel).toBe('error');
+    process.env.LOG_LEVEL = ' Warn ';
+    expect(createLoggerConfig().logLevel).toBe('warn');
+  });
+
+  it('uses the defaults where there is no process.env to read', () => {
+    process.env = undefined as unknown as NodeJS.ProcessEnv;
+    expect(createLoggerConfig()).toEqual({
+      logLevel: 'debug',
+      isProduction: false,
+    });
+  });
+
   it('ignores a LOG_LEVEL that is not a level', () => {
     process.env.NODE_ENV = 'production';
     process.env.LOG_LEVEL = 'loud';
