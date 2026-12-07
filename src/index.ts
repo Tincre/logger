@@ -1,4 +1,4 @@
-export { logger, Logger } from './logger';
+export { logger, Logger, maskEmails } from './logger';
 export {
   createLoggerConfig,
   LoggerConfig,
