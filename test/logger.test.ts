@@ -205,6 +205,61 @@ describe('Logger', () => {
       expect(line).not.toContain('sk_live_secret');
     });
 
+    it("prints an error's code when it is text or a number", () => {
+      const refused = Object.assign(new Error('connect failed'), {
+        code: 'ECONNREFUSED',
+      });
+      const numbered = Object.assign(new Error('exited'), { code: 137 });
+      const odd = Object.assign(new Error('odd'), { code: { secret: 'x' } });
+      logger.error('Refused', refused);
+      logger.warn('Numbered', numbered);
+      logger.log('Odd', odd);
+      expect(printed(consoleErrorSpy)).toContain('"code":"ECONNREFUSED"');
+      expect(printed(consoleWarnSpy)).toContain('"code":137');
+      expect(printed(consoleLogSpy)).not.toContain('code');
+    });
+
+    it("prints an error's cause when it is an error, cut down the same way", () => {
+      const inner = Object.assign(new Error('timeout for jane@example.com'), {
+        code: 'ETIMEDOUT',
+        config: { headers: { Authorization: 'Bearer sk_live_secret' } },
+      });
+      const outer = Object.assign(new Error('Could not save'), {
+        cause: inner,
+      });
+      logger.error('Save failed', outer);
+      const line = printed(consoleErrorSpy);
+      const data = JSON.parse(line.slice(line.indexOf('{'))) as {
+        cause: Record<string, unknown>;
+      };
+      expect(Object.keys(data.cause).sort()).toEqual([
+        'code',
+        'message',
+        'name',
+        'stack',
+      ]);
+      expect(data.cause.message).toBe('timeout for j***@example.com');
+      expect(line).not.toContain('sk_live_secret');
+    });
+
+    it('leaves out a cause that is not an error', () => {
+      const error = Object.assign(new Error('Could not save'), {
+        cause: { token: 'sk_live_secret' },
+      });
+      logger.error('Save failed', error);
+      const line = printed(consoleErrorSpy);
+      expect(line).not.toContain('cause');
+      expect(line).not.toContain('sk_live_secret');
+    });
+
+    it('stops at a cause that loops back', () => {
+      const first = new Error('first') as Error & { cause?: unknown };
+      const second = Object.assign(new Error('second'), { cause: first });
+      first.cause = second;
+      logger.error('Loop', first);
+      expect(printed(consoleErrorSpy)).toContain('"cause":"[Circular]"');
+    });
+
     it('prints an error given as the message', () => {
       logger.error(new Error('Only an error'));
       expect(printed(consoleErrorSpy)).toContain('"message":"Only an error"');

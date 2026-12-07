@@ -12,8 +12,9 @@
  * config says otherwise. Two things keep a line safe to store:
  *
  * - Email addresses are masked wherever they appear: `j***@example.com`.
- * - An error prints as its name, message and stack and nothing else. Errors
- *   from HTTP clients often carry the request, with its headers and keys.
+ * - An error prints as its name, message, stack, code and cause and nothing
+ *   else. Errors from HTTP clients often carry the request, with its
+ *   headers and keys.
  *
  * ```typescript
  * import { logger, Logger } from '@tincre/logger';
@@ -57,14 +58,34 @@ function isError(value: unknown): value is Error {
 }
 
 /**
- * A copy of `value` that's safe to hand to `JSON.stringify`: errors become
- * their name, message and stack, before their own `toJSON` can add more;
- * loops and bigints, which would throw, become text.
+ * What's printed of an error: its name, message and stack, its `code` when
+ * that's text or a number (Node's `ECONNREFUSED`, Prisma's `P2002`), and its
+ * `cause` when that's an error too, printed the same way. Nothing else: an
+ * HTTP client's error also carries the request, with its headers and keys.
+ */
+function printableError(error: Error, parents: unknown[]): unknown {
+  const copy: Record<string, unknown> = {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+  };
+  const { code, cause } = error as { code?: unknown; cause?: unknown };
+  if (typeof code === 'string' || typeof code === 'number') copy.code = code;
+  if (isError(cause)) {
+    copy.cause = parents.includes(cause)
+      ? '[Circular]'
+      : printableError(cause, [...parents, error]);
+  }
+  return copy;
+}
+
+/**
+ * A copy of `value` that's safe to hand to `JSON.stringify`: errors are cut
+ * down to what `printableError` keeps, before their own `toJSON` can add
+ * more; loops and bigints, which would throw, become text.
  */
 function printable(value: unknown, parents: unknown[] = []): unknown {
-  if (isError(value)) {
-    return { name: value.name, message: value.message, stack: value.stack };
-  }
+  if (isError(value)) return printableError(value, parents);
   if (typeof value === 'bigint') return value.toString();
   if (value === null || typeof value !== 'object') return value;
   if (parents.includes(value)) return '[Circular]';
