@@ -43,10 +43,10 @@ export function createLoggerConfig(
   const logLevel = isLogLevel(config.logLevel)
     ? config.logLevel
     : isLogLevel(envLevel)
-    ? envLevel
-    : isProduction
-    ? 'log'
-    : 'debug';
+      ? envLevel
+      : isProduction
+        ? 'log'
+        : 'debug';
   return { logLevel, isProduction };
 }
 
