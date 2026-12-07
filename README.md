@@ -70,10 +70,12 @@ logger.log('Invited jane.doe@example.com', { by: 'sam@example.com' });
 
 `maskEmails(text)` is exported if you need the same masking elsewhere.
 
-**An error prints as its name, message and stack, and nothing else.** Its
-other properties and its `toJSON` are never printed, at the top of the data
-or inside it. Errors from HTTP clients such as axios carry the request,
-with its headers and API keys.
+**An error prints as its name, message and stack**, its `code` when that's
+text or a number (Node's `ECONNREFUSED`, Prisma's `P2002`), and its `cause`
+when that's an error too, printed the same way. Nothing else: its other
+properties and its `toJSON` are never printed, at the top of the data or
+inside it. Errors from HTTP clients such as axios carry the request, with
+its headers and API keys.
 
 Nothing else is removed. Don't pass tokens, keys, passwords or signed URLs
 to the logger.
