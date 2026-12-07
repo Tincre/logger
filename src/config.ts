@@ -13,6 +13,15 @@ function isLogLevel(value: unknown): value is LogLevel {
   return LOG_LEVELS.includes(value as LogLevel);
 }
 
+/** What `read` gives, or undefined where there is no `process.env`. */
+function fromEnv(read: () => string | undefined): string | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The config a logger runs with. Anything not given comes from the
  * environment: `isProduction` from `NODE_ENV`, and `logLevel` from
@@ -23,9 +32,12 @@ export function createLoggerConfig(
 ): LoggerConfig {
   // Written out in full, not looked up by name: bundlers replace
   // `process.env.NODE_ENV` in browser code only when it's spelled like this.
-  const hasEnv = typeof process !== 'undefined' && Boolean(process.env);
-  const nodeEnv = hasEnv ? process.env.NODE_ENV : undefined;
-  const envLevel = hasEnv ? process.env.LOG_LEVEL : undefined;
+  // Read without asking first whether `process` is there: in a browser it
+  // often isn't, and the bundler has already put the value in its place.
+  const nodeEnv = fromEnv(() => process.env.NODE_ENV);
+  const envLevel = fromEnv(() => process.env.LOG_LEVEL)
+    ?.trim()
+    .toLowerCase();
 
   const isProduction = config.isProduction ?? nodeEnv === 'production';
   const logLevel = isLogLevel(config.logLevel)
